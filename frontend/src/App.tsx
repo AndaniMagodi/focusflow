@@ -3,7 +3,7 @@ import { addNote, analyseNote, getNotes, getTasks, updateTask, type Analysis, ty
 import { Icon, type IconName } from './Icons'
 
 type View = 'overview' | 'tasks' | 'notes'
-type Filter = 'open' | 'done' | 'all' | 'today' | 'overdue'
+type Filter = 'open' | 'done'
 const navigation: { id: View; label: string; icon: IconName }[] = [
   { id: 'overview', label: 'Overview', icon: 'grid' },
   { id: 'tasks', label: 'Action items', icon: 'tasks' },
@@ -62,6 +62,9 @@ function Review({ review, setReview, save, discard, busy }: {
         <legend>Action {index + 1}</legend>
         <label>Task<input required value={action.title} onChange={e => setReview({ ...review, actions: review.actions.map((a, i) => i === index ? { ...a, title: e.target.value } : a) })} /></label>
         <div className="field-grid">{(['owner', 'due_date'] as const).map(field => <label key={field}>{field === 'owner' ? 'Owner' : 'Due date'}<input type={field === 'due_date' ? 'date' : 'text'} value={action[field] || ''} placeholder={field === 'owner' ? 'Unassigned' : undefined} onChange={e => setReview({ ...review, actions: review.actions.map((a, i) => i === index ? { ...a, [field]: e.target.value || null } : a) })} /></label>)}</div>
+        {action.source_quote
+          ? <p className="task-quote">{`From your notes: "${action.source_quote}"`}</p>
+          : <p className="task-quote unverified">No supporting quote found. Check this action before saving.</p>}
         <button type="button" className="text-button" onClick={() => setReview({ ...review, actions: review.actions.filter((_, i) => i !== index) })}>Remove action</button>
       </fieldset>)}
       <div className="form-footer"><button type="button" className="secondary" onClick={discard}>Discard</button><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save reviewed notes'}</button></div>
@@ -73,15 +76,17 @@ function TaskList({ tasks, filter, setFilter, toggle, expanded }: {
   tasks: Task[]; filter: Filter; setFilter: (filter: Filter) => void; toggle: (task: Task) => void; expanded: boolean
 }) {
   const today = todayKey()
-  const filtered = tasks.filter(t => filter === 'all' || (filter === 'done' ? !!t.done : filter === 'open' ? !t.done : filter === 'today' ? !t.done && t.due_date === today : !t.done && !!t.due_date && t.due_date < today))
+  const filtered = tasks.filter(t => filter === 'done' ? !!t.done : !t.done)
   const shown = expanded ? filtered : filtered.slice(0, 5)
   return <section className="panel task-panel">
     <div className="section-heading"><span className="icon-tile"><Icon name="tasks" /></span><div><h2>Action items</h2><p>Track the next steps from your saved notes.</p></div></div>
-    <div className="filters" aria-label="Filter action items">{(['open', 'today', 'overdue', 'done', 'all'] as const).map(f => <button key={f} aria-pressed={filter === f} className={filter === f ? 'filter selected' : 'filter'} onClick={() => setFilter(f)}>{f}</button>)}</div>
+    <div className="filters" aria-label="Filter action items">{(['open', 'done'] as const).map(f => <button key={f} aria-pressed={filter === f} className={filter === f ? 'filter selected' : 'filter'} onClick={() => setFilter(f)}>{f}</button>)}</div>
     {shown.length === 0 ? <div className="empty"><Icon name="tasks" /><strong>No action items here</strong><span>Try another filter or capture a new note.</span></div> :
       <ul className="task-list">{shown.map(task => <li key={task.id}>
         <input type="checkbox" aria-label={`Mark ${task.title} ${task.done ? 'open' : 'complete'}`} checked={!!task.done} onChange={() => toggle(task)} />
-        <div className="task-body"><strong className={task.done ? 'completed' : ''}>{task.title}</strong><span>{task.owner || 'Unassigned'}</span></div>
+        <div className="task-body"><strong className={task.done ? 'completed' : ''}>{task.title}</strong><span>{task.owner || 'Unassigned'}</span>{task.source_quote
+          ? <small className="task-quote">{task.source_quote}</small>
+          : <small className="task-quote unverified">No supporting quote found</small>}</div>
         <span className={`date-pill ${!task.done && task.due_date && task.due_date < today ? 'late' : ''}`}><Icon name="calendar" />{dateLabel(task.due_date)}</span>
       </li>)}</ul>}
   </section>
@@ -130,13 +135,6 @@ export function App() {
     catch (err) { setError(err instanceof Error ? err.message : 'Could not update task.') }
   }
   function navigate(next: View) { setView(next); setError('') }
-  const today = todayKey()
-  const metrics: { label: string; value: number; icon: IconName; filter?: Filter }[] = [
-    { label: 'Open actions', value: tasks.filter(t => !t.done).length, icon: 'tasks', filter: 'open' },
-    { label: 'Due today', value: tasks.filter(t => !t.done && t.due_date === today).length, icon: 'calendar', filter: 'today' },
-    { label: 'Completed', value: tasks.filter(t => !!t.done).length, icon: 'check', filter: 'done' },
-    { label: 'Saved notes', value: notes.length, icon: 'notes' },
-  ]
   return <div className="app-shell">
     <Sidebar view={view} navigate={navigate} />
     <main className="workspace">
@@ -146,9 +144,6 @@ export function App() {
           <p>{view === 'overview' ? 'Capture ideas, review suggestions and keep track of what matters.' : view === 'tasks' ? 'Find and manage actions across your notes.' : 'Review the notes behind your action items.'}</p></div>
         {error && <div className="error" role="alert">{error}</div>}
         {view === 'overview' && <>
-          <div className="metrics">{metrics.map(m => <button className="metric" key={m.label} onClick={() => { if (m.filter) { setFilter(m.filter); navigate('tasks') } else navigate('notes') }}>
-            <span className="metric-icon"><Icon name={m.icon} /></span><span className="metric-value">{m.value}</span><span className="metric-label">{m.label}</span>
-          </button>)}</div>
           <div className="dashboard-grid"><div className="primary-column">
             <Capture text={draft} setText={setDraft} onAnalyse={analyse} busy={busy} />
             {review && <Review review={review} setReview={setReview} save={save} discard={() => setReview(null)} busy={busy} />}

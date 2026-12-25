@@ -7,6 +7,8 @@ class ActionItem(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     owner: str | None = None
     due_date: str | None = None
+    source_quote: str | None = None
+    verified: bool = True
 
     @field_validator("title")
     @classmethod

@@ -87,6 +87,7 @@ def test_invalid_model_response_is_reported(monkeypatch):
     ("by Monday", "2026-12-28"), ("by Tuesday", "2026-12-29"),
     ("tomorrow", "2026-12-26"), ("next week", None), (None, None),
     ("2027-01-06", "2027-01-06"), ("2027-02-30", None),
+    ("by Friday", "2026-12-25"), ("by Thursday", "2026-12-31"),
 ])
 def test_deadline_resolution(phrase, expected):
     assert resolve_deadline(phrase, date(2026, 12, 25)) == expected
@@ -118,3 +119,36 @@ def test_deadline_from_different_task_is_not_used():
     }])
     result = resolve_analysis(raw, "Andani will review the API by Tuesday.", date(2026, 12, 25))
     assert result.actions[0].due_date is None
+
+
+def test_event_date_is_not_used_as_a_task_deadline():
+    raw = ExtractedAnalysis(summary="Weekend", actions=[{
+        "title": "Prepare for the course", "owner": None, "deadline_text": "2027-01-15",
+        "source_quote": "The course starts on 2027-01-15.",
+    }])
+    result = resolve_analysis(raw, "I should ask Sam to share the course notes. The course starts on 2027-01-15.", date(2026, 12, 25))
+    assert result.actions[0].due_date is None
+    assert result.actions[0].verified is False
+    assert result.actions[0].source_quote is None
+
+
+def test_contradicted_owner_is_blanked():
+    raw = ExtractedAnalysis(summary="Review", actions=[{
+        "title": "Send the onboarding guide", "owner": "Ben", "deadline_text": "2027-01-06",
+        "source_quote": "Aisha will send the revised onboarding guide by 2027-01-06.",
+    }])
+    result = resolve_analysis(raw, "Aisha will send the revised onboarding guide by 2027-01-06.", date(2026, 12, 25))
+    assert result.actions[0].owner is None
+    assert result.actions[0].due_date == "2027-01-06"
+    assert result.actions[0].source_quote == "Aisha will send the revised onboarding guide by 2027-01-06."
+
+
+def test_action_without_a_quote_is_kept_unverified():
+    raw = ExtractedAnalysis(summary="Review", actions=[{
+        "title": "Book the venue", "owner": "Sam", "deadline_text": "Friday", "source_quote": None,
+    }])
+    result = resolve_analysis(raw, "Someone should book the venue.", date(2026, 12, 25))
+    assert result.actions[0].verified is False
+    assert result.actions[0].due_date is None
+    assert result.actions[0].owner is None
+    assert result.actions[0].source_quote is None

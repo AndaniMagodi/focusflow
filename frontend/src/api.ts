@@ -1,6 +1,6 @@
-export type Task = { id: number; note_id: number; title: string; owner: string | null; due_date: string | null; done: number }
+export type Task = { id: number; note_id: number; title: string; owner: string | null; due_date: string | null; done: number; source_quote: string | null; verified: number }
 export type Note = { id: number; text: string; summary: string }
-export type Action = { title: string; owner: string | null; due_date: string | null }
+export type Action = { title: string; owner: string | null; due_date: string | null; source_quote: string | null; verified: boolean }
 export type Analysis = { summary: string; actions: Action[] }
 const base = 'http://localhost:8000'
 

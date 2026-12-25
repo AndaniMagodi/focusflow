@@ -24,24 +24,39 @@ class ExtractedAnalysis(BaseModel):
 
 
 def supports_title(title: str, quote: str) -> bool:
-    words = {word.casefold() for word in re.findall(r'\w+', title) if len(word) > 3}
-    quoted_words = {word.casefold() for word in re.findall(r'\w+', quote)}
-    return bool(words & quoted_words)
+    words = [word.casefold() for word in re.findall(r'\w+', title) if len(word) > 3]
+    quoted = {word.casefold() for word in re.findall(r'\w+', quote)}
+    if not words:
+        return False
+    # One shared word is not support: "Prepare for the course" shares only
+    # "course" with "The course starts on 2027-01-15", which states something
+    # else. The quote has to carry the title's leading word (the action) or at
+    # least two of its words.
+    return words[0] in quoted or len({word for word in words if word in quoted}) >= 2
 
 
 def resolve_analysis(raw: ExtractedAnalysis, text: str, today: date) -> Analysis:
     actions = []
     for item in raw.actions:
-        phrase = item.deadline_text
         quote = (item.source_quote or '').strip()
-        # Require a verbatim passage, the deadline and any named owner in that passage.
-        if not quote or quote.casefold() not in text.casefold() or re.search(r'[.!?]\s+\S|\n', quote) or not supports_title(item.title, quote):
+        # An action is supported only by a verbatim passage from the notes that
+        # is about this task: one sentence or line, and the task's own words.
+        supported = (
+            bool(quote)
+            and quote.casefold() in text.casefold()
+            and not re.search(r'[.!?]\s+\S|\n', quote)
+            and supports_title(item.title, quote)
+        )
+        # Anything unsupported is kept but marked unverified, so the review step
+        # shows it without a quote and the user decides whether to keep it.
+        phrase = item.deadline_text if supported else None
+        owner = item.owner if supported else None
+        if phrase and (not phrase.strip() or not re.search(r'(?<!\w)' + re.escape(phrase.strip()) + r'(?!\w)', quote, re.IGNORECASE)):
             phrase = None
-        elif phrase and (not phrase.strip() or not re.search(r'(?<!\w)' + re.escape(phrase.strip()) + r'(?!\w)', quote, re.IGNORECASE)):
-            phrase = None
-        elif item.owner and item.owner.casefold() not in quote.casefold():
-            phrase = None
-        actions.append(ActionItem(title=item.title, owner=item.owner, due_date=resolve_deadline(phrase, today)))
+        if owner and owner.casefold() not in quote.casefold():
+            owner = None
+        actions.append(ActionItem(title=item.title, owner=owner, due_date=resolve_deadline(phrase, today),
+                                  source_quote=quote if supported else None, verified=supported))
     return Analysis(summary=raw.summary, actions=actions)
 
 

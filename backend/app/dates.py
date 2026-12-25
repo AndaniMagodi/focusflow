@@ -14,7 +14,9 @@ def resolve_deadline(phrase: str | None, today: date) -> str | None:
     if value == 'today':
         return today.isoformat()
     if value in WEEKDAYS:
-        days = (WEEKDAYS[value] - today.weekday()) % 7 or 7
+        # "By Friday" said on a Friday means today: a deadline is never pushed
+        # a week out just because it names the current weekday.
+        days = (WEEKDAYS[value] - today.weekday()) % 7
         return (today + timedelta(days=days)).isoformat()
     try:
         parsed = date.fromisoformat(value)

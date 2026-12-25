@@ -86,6 +86,8 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--green); 
 .task-body strong { font-size: .9rem; }
 .task-body span { font-size: .76rem; color: var(--muted); }
 .completed { text-decoration: line-through; color: var(--muted); }
+.task-quote { font-size: .72rem; color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
+.task-quote.unverified { color: #943b29; font-style: normal; }
 .date-pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 20px; background: #f0f4ed; padding: 4px 8px; font-size: .7rem; white-space: nowrap; color: #4a6150; }
 .date-pill svg { width: 13px; height: 13px; }
 .date-pill.late { background: #fceae5; color: #943b29; }
