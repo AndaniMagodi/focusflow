@@ -1,11 +1,10 @@
-import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from . import storage
-from .ai import analyse_notes
+from .ai import AIServiceError, analyse_notes
 from .models import NoteInput, SaveNote
 
 load_dotenv()
@@ -23,8 +22,8 @@ async def analyse(note: NoteInput):
         analysis = await analyse_notes(note.text)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except (httpx.HTTPError, ValueError, KeyError, IndexError, ValidationError) as exc:
-        raise HTTPException(status_code=502, detail="The AI response could not be processed. Try again.") from exc
+    except AIServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     return analysis
 
 
