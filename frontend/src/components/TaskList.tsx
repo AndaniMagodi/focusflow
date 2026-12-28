@@ -21,6 +21,7 @@ export function TaskList({ tasks, filter, setFilter, toggle, expanded }: {
         <input type="checkbox" aria-label={`Mark ${task.title} ${task.done ? 'open' : 'complete'}`} checked={!!task.done} onChange={() => toggle(task)} />
         <div className="task-body"><strong className={task.done ? 'completed' : ''}>{task.title}</strong><span>{task.owner || 'Unassigned'}</span>
           {task.source_quote && <details><summary>Source note</summary><small className="task-quote">{task.source_quote}</small></details>}
+          {(!task.source_quote || !task.verified) && <small className="task-quote">{task.source_quote ? 'Source not verified. Check this action before relying on it.' : 'No supporting quote found. Check this action before relying on it.'}</small>}
         </div>
         <span className={`date-pill ${!task.done && task.due_date && task.due_date < today ? 'late' : ''}`}>{dateLabel(task.due_date)}</span>
       </li>)}</ul>}

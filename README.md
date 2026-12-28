@@ -9,7 +9,7 @@ FocusFlow was built for The Innoverse Junior Developer mini project. It keeps th
 - Capture notes and generate a summary and action items with Groq.
 - Review and edit task titles, owners and dates. Missing details can stay blank.
 - Inspect the source passage for a suggested action. Unsupported suggestions are marked for review.
-- Browse saved notes and track actions across them using Open, Due soon, Overdue and Done. Due soon covers today and the next seven days.
+- Browse saved notes and track actions across them using Open, Due soon, Overdue and Done. Due soon covers today through the next seven days (eight days total).
 
 ## Run locally
 
