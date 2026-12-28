@@ -125,3 +125,48 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--green); 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* A paper workspace with quiet navigation and an editorial writing surface. */
+:root {
+  --ink: #292633;
+  --muted: #686375;
+  --line: #e2dfe8;
+  --green: #65518b;
+  --lime: #e9e1f6;
+  color: var(--ink);
+  background: #f8f6f2;
+}
+.sidebar { background: #f0edf5; color: var(--ink); border-right: 1px solid var(--line); }
+.identity small, .nav-caption, .sidebar-foot { color: var(--muted); }
+.brand-mark { color: #554078; }
+.side-nav { margin-top: 34px; }
+.nav-item { color: #544e62; }
+.nav-item:hover, .nav-item.active { background: #e1d8ef; color: #44325f; }
+.nav-caption { margin: 34px 11px 10px; }
+.sidebar-foot { border-color: var(--line); }
+.recent-notes { display: grid; gap: 4px; overflow: auto; }
+.recent-notes button { display: flex; align-items: center; gap: 9px; text-align: left; border: 0; background: transparent; color: #544e62; padding: 9px 10px; border-radius: 8px; font-size: .85rem; }
+.recent-notes button:hover { background: #e1d8ef; }
+.recent-notes button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.recent-notes svg { width: 16px; height: 16px; }
+.recent-notes p { padding: 8px 10px; color: var(--muted); font-size: .8rem; }
+.topbar { background: #f8f6f2; }
+.top-badge, .metric-icon, .icon-tile { background: #eee8f6; color: #594379; border-color: var(--line); }
+.eyebrow { color: #6b568e; }
+.content { max-width: 1360px; }
+.page-heading h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; letter-spacing: -.045em; }
+.panel { border-radius: 12px; box-shadow: 0 2px 8px #32243d08; }
+.capture { padding: clamp(22px, 3vw, 40px); }
+.capture textarea { min-height: 290px; background: #fdfcfb; border-color: var(--line); }
+.primary { background: #65518b; border-color: #65518b; }
+.primary:hover:not(:disabled) { background: #503c76; }
+.filter.selected { background: #eee7f7; border-color: #d5c7e8; color: #554078; }
+.filter { color: var(--muted); }
+.review { border-color: #cbbce2; }
+input[type="checkbox"] { accent-color: #65518b; }
+.date-pill { background: #eee8f6; color: #554078; }
+.mobile-nav { background: #f0edf5; border-top: 1px solid var(--line); }
+.mobile-nav button, .mobile-nav button[aria-current="page"] { color: #554078; }
+.mobile-nav button[aria-current="page"] { background: #e1d8ef; }
+.note-list h3 { font-family: Georgia, serif; font-weight: 500; margin: 0 0 8px; overflow-wrap: anywhere; }
+.note-list p { overflow-wrap: anywhere; }

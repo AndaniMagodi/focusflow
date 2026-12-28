@@ -21,6 +21,7 @@ export function App() {
   const [taskState, setTaskState] = useState({ loading: true, error: '' })
   const [noteState, setNoteState] = useState({ loading: true, error: '' })
   const [notice, setNotice] = useState('')
+  const [selectedNote, setSelectedNote] = useState<number | null>(null)
 
   async function refreshTasks() {
     setTaskState({ loading: true, error: '' })
@@ -55,9 +56,10 @@ export function App() {
     try { await updateTask(task.id, !task.done); await refreshTasks(); setNotice('Action updated.') }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not update task.') }
   }
-  function navigate(next: View) { setView(next); setError('') }
+  function navigate(next: View) { setView(next); setError(''); setSelectedNote(null) }
+  function openNote(id: number) { setView('notes'); setSelectedNote(id); setError('') }
   return <div className="app-shell">
-    <Sidebar view={view} navigate={navigate} />
+    <Sidebar view={view} navigate={navigate} notes={notes} openNote={openNote} />
     <main className="workspace">
       <div className="topbar"><span>Workspace <span className="crumb">/</span> {navigation.find(n => n.id === view)?.label}</span><span className="top-badge"><span className="status-dot" /> Personal</span></div>
       <div className="content">
@@ -77,7 +79,7 @@ export function App() {
             <button className="link-button" onClick={() => navigate('tasks')}>View action items <Icon name="arrow" /></button></div></div>
         </>}
         {view === 'tasks' && !taskState.loading && !taskState.error && <TaskList tasks={tasks} filter={filter} setFilter={setFilter} toggle={toggle} expanded />}
-        {view === 'notes' && !noteState.loading && !noteState.error && <NotesLibrary notes={notes} />}
+        {view === 'notes' && !noteState.loading && !noteState.error && <NotesLibrary notes={notes} selected={selectedNote} />}
       </div>
     </main>
     <nav className="mobile-nav" aria-label="Mobile workspace">{navigation.map(item => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} onClick={() => navigate(item.id)}><Icon name={item.icon} />{item.label}</button>)}</nav>
