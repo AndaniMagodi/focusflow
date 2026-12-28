@@ -1,103 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { addNote, analyseNote, getNotes, getTasks, updateTask, type Analysis, type Note, type Task } from './api'
-import { Icon, type IconName } from './Icons'
-
-type View = 'overview' | 'tasks' | 'notes'
-type Filter = 'open' | 'done'
-const navigation: { id: View; label: string; icon: IconName }[] = [
-  { id: 'overview', label: 'Overview', icon: 'grid' },
-  { id: 'tasks', label: 'Action items', icon: 'tasks' },
-  { id: 'notes', label: 'Notes library', icon: 'notes' },
-]
-
-function localDate() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg', year: 'numeric', month: '2-digit', day: '2-digit' })
-    .formatToParts(new Date()).reduce((parts, part) => ({ ...parts, [part.type]: part.value }), {} as Record<string, string>)
-}
-
-function todayKey() {
-  const { year, month, day } = localDate()
-  return `${year}-${month}-${day}`
-}
-
-function dateLabel(value: string | null) {
-  if (!value) return 'No due date'
-  const date = new Date(value + 'T12:00:00Z')
-  return Number.isNaN(date.getTime()) ? 'Date to review' : new Intl.DateTimeFormat('en-ZA', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date)
-}
-
-function Sidebar({ view, navigate }: { view: View; navigate: (view: View) => void }) {
-  return <aside className="sidebar">
-    <div className="identity"><span className="brand-mark"><Icon name="layers" /></span><span>FocusFlow<small>Personal workspace</small></span></div>
-    <div className="nav-caption">WORKSPACE</div>
-    <nav className="side-nav" aria-label="Workspace">
-      {navigation.map(item => <button key={item.id} className={view === item.id ? 'nav-item active' : 'nav-item'} aria-current={view === item.id ? 'page' : undefined} onClick={() => navigate(item.id)}>
-        <Icon name={item.icon} />{item.label}
-      </button>)}
-    </nav>
-    <div className="sidebar-foot"><span className="status-dot" /> Personal workspace</div>
-  </aside>
-}
-
-function Capture({ text, setText, onAnalyse, busy }: { text: string; setText: (text: string) => void; onAnalyse: (text: string) => Promise<void>; busy: boolean }) {
-  async function submit(event: FormEvent) { event.preventDefault(); await onAnalyse(text.trim()) }
-  return <section className="panel capture">
-    <div className="section-heading"><span className="icon-tile"><Icon name="notes" /></span><div><h2>Capture notes</h2><p>Turn a meeting or rough thought into actionable work.</p></div></div>
-    <form onSubmit={submit}>
-      <label htmlFor="notes">Notes or transcript</label>
-      <textarea id="notes" value={text} onChange={e => setText(e.target.value)} minLength={10} maxLength={20000} required placeholder="Paste your meeting notes here…" />
-      <div className="form-footer"><span>{text.length.toLocaleString()} / 20,000</span><button className="primary" disabled={busy || text.trim().length < 10}><Icon name="spark" />{busy ? 'Analysing…' : 'Analyse notes'}</button></div>
-    </form>
-  </section>
-}
-
-function Review({ review, setReview, save, discard, busy }: {
-  review: Analysis; setReview: (value: Analysis) => void; save: (event: FormEvent) => void; discard: () => void; busy: boolean
-}) {
-  return <section className="panel review">
-    <div className="section-heading"><span className="icon-tile"><Icon name="spark" /></span><div><h2>Review suggestions</h2><p>Check the details before saving your actions.</p></div></div>
-    <form onSubmit={save}>
-      <label>Summary<textarea className="summary-input" value={review.summary} required onChange={e => setReview({ ...review, summary: e.target.value })} /></label>
-      {review.actions.map((action, index) => <fieldset key={index}>
-        <legend>Action {index + 1}</legend>
-        <label>Task<input required value={action.title} onChange={e => setReview({ ...review, actions: review.actions.map((a, i) => i === index ? { ...a, title: e.target.value } : a) })} /></label>
-        <div className="field-grid">{(['owner', 'due_date'] as const).map(field => <label key={field}>{field === 'owner' ? 'Owner' : 'Due date'}<input type={field === 'due_date' ? 'date' : 'text'} value={action[field] || ''} placeholder={field === 'owner' ? 'Unassigned' : undefined} onChange={e => setReview({ ...review, actions: review.actions.map((a, i) => i === index ? { ...a, [field]: e.target.value || null } : a) })} /></label>)}</div>
-        {action.source_quote
-          ? <p className="task-quote">{`From your notes: "${action.source_quote}"`}</p>
-          : <p className="task-quote unverified">No supporting quote found. Check this action before saving.</p>}
-        <button type="button" className="text-button" onClick={() => setReview({ ...review, actions: review.actions.filter((_, i) => i !== index) })}>Remove action</button>
-      </fieldset>)}
-      <div className="form-footer"><button type="button" className="secondary" onClick={discard}>Discard</button><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save reviewed notes'}</button></div>
-    </form>
-  </section>
-}
-
-function TaskList({ tasks, filter, setFilter, toggle, expanded }: {
-  tasks: Task[]; filter: Filter; setFilter: (filter: Filter) => void; toggle: (task: Task) => void; expanded: boolean
-}) {
-  const today = todayKey()
-  const filtered = tasks.filter(t => filter === 'done' ? !!t.done : !t.done)
-  const shown = expanded ? filtered : filtered.slice(0, 5)
-  return <section className="panel task-panel">
-    <div className="section-heading"><span className="icon-tile"><Icon name="tasks" /></span><div><h2>Action items</h2><p>Track the next steps from your saved notes.</p></div></div>
-    <div className="filters" aria-label="Filter action items">{(['open', 'done'] as const).map(f => <button key={f} aria-pressed={filter === f} className={filter === f ? 'filter selected' : 'filter'} onClick={() => setFilter(f)}>{f}</button>)}</div>
-    {shown.length === 0 ? <div className="empty"><Icon name="tasks" /><strong>No action items here</strong><span>Try another filter or capture a new note.</span></div> :
-      <ul className="task-list">{shown.map(task => <li key={task.id}>
-        <input type="checkbox" aria-label={`Mark ${task.title} ${task.done ? 'open' : 'complete'}`} checked={!!task.done} onChange={() => toggle(task)} />
-        <div className="task-body"><strong className={task.done ? 'completed' : ''}>{task.title}</strong><span>{task.owner || 'Unassigned'}</span>{task.source_quote
-          ? <small className="task-quote">{task.source_quote}</small>
-          : <small className="task-quote unverified">No supporting quote found</small>}</div>
-        <span className={`date-pill ${!task.done && task.due_date && task.due_date < today ? 'late' : ''}`}><Icon name="calendar" />{dateLabel(task.due_date)}</span>
-      </li>)}</ul>}
-  </section>
-}
-
-function NotesLibrary({ notes }: { notes: Note[] }) {
-  return <section className="panel"><div className="section-heading"><span className="icon-tile"><Icon name="notes" /></span><div><h2>Notes library</h2><p>Your saved summaries and original notes.</p></div></div>
-    {notes.length === 0 ? <div className="empty"><Icon name="notes" /><strong>No saved notes yet</strong><span>Analyse and save a note to start your library.</span></div> :
-      <div className="note-list">{notes.map(note => <article key={note.id}><p>{note.summary}</p><details><summary>View original notes</summary><p className="original">{note.text}</p></details></article>)}</div>}
-  </section>
-}
+import { Icon } from './Icons'
+import { Sidebar } from './components/Sidebar'
+import { Capture } from './components/Capture'
+import { Review } from './components/Review'
+import { TaskList } from './components/TaskList'
+import { NotesLibrary } from './components/NotesLibrary'
+import { navigation, type View, type Filter } from './components/workspace'
 
 export function App() {
   const [view, setView] = useState<View>('overview')
@@ -109,14 +18,26 @@ export function App() {
   const [review, setReview] = useState<Analysis | null>(null)
   const [reviewText, setReviewText] = useState('')
   const [draft, setDraft] = useState('')
+  const [taskState, setTaskState] = useState({ loading: true, error: '' })
+  const [noteState, setNoteState] = useState({ loading: true, error: '' })
+  const [notice, setNotice] = useState('')
 
-  async function refresh() {
-    const [nextTasks, nextNotes] = await Promise.all([getTasks(), getNotes()])
-    setTasks(nextTasks); setNotes(nextNotes)
+  async function refreshTasks() {
+    setTaskState({ loading: true, error: '' })
+    try { setTasks(await getTasks()) }
+    catch { setTaskState({ loading: false, error: 'Could not load actions. Please retry.' }); return }
+    setTaskState({ loading: false, error: '' })
   }
-  useEffect(() => { refresh().catch(err => setError(err.message)) }, [])
+  async function refreshNotes() {
+    setNoteState({ loading: true, error: '' })
+    try { setNotes(await getNotes()) }
+    catch { setNoteState({ loading: false, error: 'Could not load notes. Please retry.' }); return }
+    setNoteState({ loading: false, error: '' })
+  }
+  useEffect(() => { void refreshTasks(); void refreshNotes() }, [])
   async function analyse(text: string) {
-    setBusy(true); setError('')
+    if (review) return
+    setBusy(true); setError(''); setNotice('')
     try { setReview(await analyseNote(text)); setReviewText(text) }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not analyse notes.') }
     finally { setBusy(false) }
@@ -125,13 +46,13 @@ export function App() {
     event.preventDefault()
     if (!review) return
     setBusy(true); setError('')
-    try { await addNote(reviewText, review); setReview(null); setReviewText(''); setDraft(''); await refresh() }
+    try { await addNote(reviewText, review); setReview(null); setReviewText(''); setDraft(''); setNotice('Notes and actions saved.'); await Promise.all([refreshTasks(), refreshNotes()]) }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not save notes.') }
     finally { setBusy(false) }
   }
   async function toggle(task: Task) {
     setError('')
-    try { await updateTask(task.id, !task.done); await refresh() }
+    try { await updateTask(task.id, !task.done); await refreshTasks(); setNotice('Action updated.') }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not update task.') }
   }
   function navigate(next: View) { setView(next); setError('') }
@@ -143,15 +64,20 @@ export function App() {
         <div className="page-heading"><div className="eyebrow">FOCUSFLOW WORKSPACE</div><h1>{view === 'overview' ? 'Your workspace' : view === 'tasks' ? 'Action items' : 'Notes library'}</h1>
           <p>{view === 'overview' ? 'Capture ideas, review suggestions and keep track of what matters.' : view === 'tasks' ? 'Find and manage actions across your notes.' : 'Review the notes behind your action items.'}</p></div>
         {error && <div className="error" role="alert">{error}</div>}
+        {notice && <div className="notice" role="status">{notice} <button className="text-button" onClick={() => setNotice('')}>Dismiss</button></div>}
+        {(view === 'overview' || view === 'tasks') && taskState.loading && <p role="status">Loading actions…</p>}
+        {(view === 'overview' || view === 'tasks') && taskState.error && <div className="error" role="alert">{taskState.error} <button onClick={() => void refreshTasks()}>Retry</button></div>}
+        {view === 'notes' && noteState.loading && <p role="status">Loading notes…</p>}
+        {view === 'notes' && noteState.error && <div className="error" role="alert">{noteState.error} <button onClick={() => void refreshNotes()}>Retry</button></div>}
         {view === 'overview' && <>
           <div className="dashboard-grid"><div className="primary-column">
-            <Capture text={draft} setText={setDraft} onAnalyse={analyse} busy={busy} />
+            <Capture text={draft} setText={setDraft} onAnalyse={analyse} busy={busy} reviewing={!!review} />
             {review && <Review review={review} setReview={setReview} save={save} discard={() => setReview(null)} busy={busy} />}
-          </div><div className="side-column"><TaskList tasks={tasks} filter={filter} setFilter={setFilter} toggle={toggle} expanded={false} />
+          </div><div className="side-column">{!taskState.loading && !taskState.error && <TaskList tasks={tasks} filter={filter} setFilter={setFilter} toggle={toggle} expanded={false} />}
             <button className="link-button" onClick={() => navigate('tasks')}>View action items <Icon name="arrow" /></button></div></div>
         </>}
-        {view === 'tasks' && <TaskList tasks={tasks} filter={filter} setFilter={setFilter} toggle={toggle} expanded />}
-        {view === 'notes' && <NotesLibrary notes={notes} />}
+        {view === 'tasks' && !taskState.loading && !taskState.error && <TaskList tasks={tasks} filter={filter} setFilter={setFilter} toggle={toggle} expanded />}
+        {view === 'notes' && !noteState.loading && !noteState.error && <NotesLibrary notes={notes} />}
       </div>
     </main>
     <nav className="mobile-nav" aria-label="Mobile workspace">{navigation.map(item => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} onClick={() => navigate(item.id)}><Icon name={item.icon} />{item.label}</button>)}</nav>
