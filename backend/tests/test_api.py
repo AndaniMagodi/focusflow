@@ -7,7 +7,8 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app import storage
-from app.ai import AIServiceError, ExtractedAnalysis, analyse_notes, build_prompt, resolve_analysis
+from app.ai import AIServiceError, analyse_notes, build_prompt
+from app.reconciliation import ExtractedAnalysis, resolve_analysis
 from app.dates import resolve_deadline
 from app.main import app
 from app.models import ActionItem, Analysis
