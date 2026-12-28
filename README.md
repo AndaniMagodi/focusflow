@@ -1,12 +1,21 @@
 # FocusFlow
 
-FocusFlow turns messy notes into a summary and suggested actions. Review the suggestions, save them, and track tasks across notes. Missing owners and dates stay blank for review.
+A personal AI notes organiser. Paste rough meeting notes or a transcript, review a summary and suggested actions, then save them to a shared action list across notes.
+
+FocusFlow was built for The Innoverse Junior Developer mini project. It keeps the original notes alongside suggestions so you can check the evidence before saving.
+
+## What you can do
+
+- Capture notes and generate a summary and action items with Groq.
+- Review and edit task titles, owners and dates. Missing details can stay blank.
+- Inspect the source passage for a suggested action. Unsupported suggestions are marked for review.
+- Browse saved notes and track actions across them using Open, Due soon, Overdue and Done. Due soon covers today and the next seven days.
 
 ## Run locally
 
-Requirements are Python 3.11+, Node.js 20+ and a Groq API key.
+You need Python 3.11+, Node.js 20+ and a Groq API key. Create a key in the [Groq Console](https://console.groq.com/keys).
 
-From the repository root, run the backend in one terminal.
+From the repository root, start the API in one terminal.
 
 ```bash
 cd backend
@@ -16,58 +25,69 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Add your key to `backend/.env`, then start the API.
+Set `GROQ_API_KEY` in `backend/.env` to your key. The example also contains `GROQ_MODEL`, which you can change to a model available to your account. Never commit the key.
 
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
 
-In another terminal, from the repository root, run the frontend.
+From the repository root in another terminal, start the UI.
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. The API docs are at http://localhost:8000/docs. The SQLite database is created in `backend/focusflow.db` on first use. Keep your key in `.env`, which is ignored by Git. Notes are sent to Groq for analysis, so use sample text for the demo.
+Open [http://localhost:5173](http://localhost:5173). API documentation is at [http://localhost:8000/docs](http://localhost:8000/docs). SQLite creates `backend/focusflow.db` on first use. Notes are sent to Groq for analysis, so use fictional data for demos.
 
-## Workflow
+## Try the samples
 
-1. Paste notes and select **Analyse notes**.
-2. Review the summary and actions. Edit or remove suggestions, and leave unknown owners or dates blank.
-3. Save the reviewed notes. Mark actions complete and filter the list between open and completed actions.
-4. Open a saved note to see its original text.
+Paste each file from `samples/` into **New note**, select **Analyse notes**, review the output and save it.
 
-## Checks
+| Sample | What to inspect |
+| --- | --- |
+| [Team meeting](samples/team-meeting.txt) | Named owners and explicit dates |
+| [Client call](samples/client-call.txt) | A task with no agreed owner or date |
+| [Personal notes](samples/personal-notes.txt) | An event date that should not automatically become a task deadline |
 
-From `backend` with the virtual environment active, run `python -m pytest`. From `frontend`, run `npm run build`.
+Use the action filters to inspect due dates and mark a task done. Model output can vary, so check the suggestions before saving.
 
-## Sample notes
+## Check the code
 
-The `samples` folder contains a team meeting, a client call and personal notes. Paste each into the app and review the output. Check that missing dates and owners remain blank and that a date mentioned for an event is not automatically treated as a task deadline.
+With the backend virtual environment active, run from `backend`.
 
-## How suggestions are checked
+```bash
+python -m pytest -q
+```
 
-Every suggested action has to point at a passage in the notes. The app checks that the passage appears word for word in the text, that it is one sentence or line, and that it contains the task's own words. A deadline is kept only when the passage contains that wording, and an owner is kept only when the passage names that person. An action that fails these checks is kept but marked unverified, so the invented details are visible in review instead of hidden.
+Run from `frontend`.
+
+```bash
+npm run build
+```
+
+Backend tests use temporary databases and mocked provider responses. They do not require a Groq key.
+
+## How it works
+
+React and TypeScript provide the editor and review screens. FastAPI validates requests with Pydantic. The analysis endpoint asks Groq for a summary and suggested actions. The reconciliation step checks source passages and resolves supported date wording in Python. The save endpoint stores the reviewed note and its actions in SQLite.
+
+The model can miss or misinterpret a task. Source matching is a text heuristic, so a matched passage still needs human review. The app is a local, single-user workspace.
 
 ## Decisions
 
-- React and TypeScript provide the review interface. FastAPI and Pydantic define the API and validate the model response.
-- SQLite keeps notes and tasks together locally with no separate database service. A hosted database was rejected: it needs credentials and a running service to demo a tool that should run from a clean checkout.
-- The model proposes and the app verifies. Trusting the model's JSON directly was rejected: review found it keeping deadlines and owners the notes did not support.
-- Unverified actions are marked, not dropped. Dropping them would quietly lose real tasks whose wording the model paraphrased; marking them puts the decision in front of the user.
-- Deadlines are resolved on the server from the wording in the notes, against today's date in South Africa. Letting the model calculate dates was rejected because it cannot know today's date reliably.
-- At scale, the single SQLite file becomes a hosted database with per-user rows, and analysis moves to a background job so a slow model call does not hold the request open.
+- **SQLite** keeps setup simple and persists notes and actions across restarts.
+- **Review before saving** gives the user control over uncertain owners, dates and suggestions.
+- **Source matching** makes it possible to inspect why an action was suggested. Unsupported actions remain visible for review.
+- **Python date resolution** uses the current South African date for relative deadlines. Ambiguous wording stays blank.
 
 ## AI assistance
 
-AI assisted with the initial implementation and documentation, and I reviewed it.
+I used AI to help scaffold the application, explore the API and UI design, and develop tests. I reviewed the changes, exercised the endpoints in Swagger and refined the extraction rules.
 
-One mistake I found and fixed: the first version of the deadline check accepted a deadline whenever the action title shared a single word with the quote. In the sample personal notes, "The course starts on 2027-01-15" was accepted as the deadline for an action called "Prepare for the course", because both contain "course". That date belongs to an event, not to a task. A deadline now survives only when the quote is about that action and contains the deadline wording itself, and a test reproduces the case so it cannot come back.
+One issue appeared when notes said Monday and Tuesday. The model returned a Sunday date for Tuesday. I moved date calculation into Python and added tests with a fixed reference date. The model now extracts the deadline wording for the application to resolve.
 
-The same review changed two related things. An owner the quote contradicts is now blanked rather than kept, and an action with no supporting quote is marked unverified rather than shown as confirmed.
+## With more time
 
-## Future improvements
-
-Add editing for saved tasks, clearer handling of ambiguous dates, and integration tests using recorded model responses. For shared use, add authentication and per-user access controls.
+I would add editing for saved actions, clearer handling of ambiguous dates and a larger set of labelled examples to measure extraction quality. A shared deployment would also need authentication, per-user storage and a review of how notes are handled by the model provider.
