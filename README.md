@@ -25,7 +25,14 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Set `GROQ_API_KEY` in `backend/.env` to your key. The example also contains `GROQ_MODEL`, which you can change to a model available to your account. Never commit the key.
+Open `backend/.env` in your editor and replace the empty key with your own value. For example
+
+```dotenv
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=openai/gpt-oss-20b
+```
+
+Use a model available to your Groq account. The `.env` file is ignored by Git. Keep the key on the backend and never commit it. Restart the API after changing these values.
 
 ```bash
 uvicorn app.main:app --reload --port 8000
@@ -40,6 +47,18 @@ npm run dev
 ```
 
 Open [http://localhost:5173](http://localhost:5173). API documentation is at [http://localhost:8000/docs](http://localhost:8000/docs). SQLite creates `backend/focusflow.db` on first use. Notes are sent to Groq for analysis, so use fictional data for demos.
+
+On Windows PowerShell, activate the virtual environment with `.\.venv\Scripts\Activate.ps1` and copy the example with `Copy-Item .env.example .env`.
+
+### Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| The page cannot load actions or notes | Check that the API is running on port 8000. Open `/docs` at the API address above. |
+| Analysis says the key is missing | Check `backend/.env` and restart Uvicorn from the `backend` folder. |
+| The configured model is unavailable | Set `GROQ_MODEL` to a chat model available in your Groq account and restart the API. |
+| The AI service is busy | Wait briefly and retry. Check your Groq usage limits if it persists. |
+| Port 5173 is already in use | Stop the other Vite process and restart the UI. The API allows requests from `http://localhost:5173`. |
 
 ## Try the samples
 
